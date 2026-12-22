@@ -1,0 +1,226 @@
+@layer theme, base, mui, components, utilities;
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Runtime CSS variables — mirrored from src/theme/tokens.ts (keep in sync). */
+:root {
+  --kh-brand: #12304a;
+  --kh-brand-deep: #091f33;
+  --kh-action: #1769aa;
+  --kh-action-hover: #125a93;
+  --kh-sky: #65a9d4;
+  --kh-canvas: #f7fafc;
+  --kh-card: #ffffff;
+  --kh-highlight: #eaf4fa;
+  --kh-border: #dfe8ef;
+  --kh-border-strong: #c9d7e2;
+  --kh-text: #152a3b;
+  --kh-text-2: #687b8c;
+  --kh-text-2s: #5a6d7e;
+  --kh-success: #16856e;
+  --kh-success-text: #126b58;
+  --kh-success-bg: #e8f3f1;
+  --kh-warning: #c58425;
+  --kh-warning-text: #8f5d10;
+  --kh-warning-bg: #f9f3e9;
+  --kh-error: #d84d57;
+  --kh-error-text: #b83a44;
+  --kh-error-bg: #fbedee;
+  --kh-neutral-bg: #eef2f5;
+  --kh-svc-local: #1769aa;
+  --kh-svc-intl: #0e9384;
+  --kh-svc-ride: #7a5af8;
+  --kh-sidebar: #0b2238;
+  --kh-sidebar-text: #b7c8d8;
+  color-scheme: light;
+}
+
+.dark {
+  --kh-brand: #cfe3f2;
+  --kh-brand-deep: #050f1a;
+  --kh-action: #4c9bd6;
+  --kh-action-hover: #65a9d4;
+  --kh-canvas: #08131e;
+  --kh-card: #0e1d2b;
+  --kh-highlight: #132b40;
+  --kh-border: #1e3346;
+  --kh-border-strong: #2a4458;
+  --kh-text: #e6eef5;
+  --kh-text-2: #93a6b7;
+  --kh-text-2s: #afc0cf;
+  --kh-success: #3db394;
+  --kh-success-text: #5cc9ab;
+  --kh-success-bg: #10302a;
+  --kh-warning: #e0a445;
+  --kh-warning-text: #edb861;
+  --kh-warning-bg: #33270f;
+  --kh-error: #ec6f78;
+  --kh-error-text: #f28c93;
+  --kh-error-bg: #3a1a1e;
+  --kh-neutral-bg: #16283a;
+  --kh-svc-local: #3b86cc;
+  --kh-svc-intl: #34b08a;
+  --kh-svc-ride: #9b86f5;
+  --kh-sidebar: #050f1a;
+  --kh-sidebar-text: #93a6b7;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Almarai', 'Segoe UI', Tahoma, system-ui, sans-serif;
+  --color-brand: var(--kh-brand);
+  --color-brand-deep: var(--kh-brand-deep);
+  --color-action: var(--kh-action);
+  --color-action-hover: var(--kh-action-hover);
+  --color-sky: var(--kh-sky);
+  --color-canvas: var(--kh-canvas);
+  --color-card: var(--kh-card);
+  --color-highlight: var(--kh-highlight);
+  --color-line: var(--kh-border);
+  --color-line-strong: var(--kh-border-strong);
+  --color-ink: var(--kh-text);
+  --color-ink-2: var(--kh-text-2);
+  --color-ink-2s: var(--kh-text-2s);
+  --color-success: var(--kh-success);
+  --color-success-text: var(--kh-success-text);
+  --color-success-bg: var(--kh-success-bg);
+  --color-warning: var(--kh-warning);
+  --color-warning-text: var(--kh-warning-text);
+  --color-warning-bg: var(--kh-warning-bg);
+  --color-error: var(--kh-error);
+  --color-error-text: var(--kh-error-text);
+  --color-error-bg: var(--kh-error-bg);
+  --color-neutral-bg: var(--kh-neutral-bg);
+  --color-svc-local: var(--kh-svc-local);
+  --color-svc-intl: var(--kh-svc-intl);
+  --color-svc-ride: var(--kh-svc-ride);
+  --color-sidebar: var(--kh-sidebar);
+  --color-sidebar-text: var(--kh-sidebar-text);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --shadow-card: 0 1px 2px rgba(18, 48, 74, 0.05);
+  --shadow-raised: 0 8px 24px -12px rgba(9, 31, 51, 0.18);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--kh-canvas);
+    color: var(--kh-text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* Isolated LTR runs (identifiers, phone numbers, emails) inside RTL text */
+  .ltr-run {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--kh-action);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--kh-action) 22%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--kh-border-strong) transparent;
+  }
+}
+
+@layer components {
+  .kh-card {
+    background: var(--kh-card);
+    border: 1px solid var(--kh-border);
+    border-radius: 16px;
+  }
+  .kh-dot-grid {
+    background-image: radial-gradient(color-mix(in srgb, var(--kh-text-2) 22%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+}
+
+/* ---------- Login ambient animations (transform/opacity only) ---------- */
+@keyframes kh-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+@keyframes kh-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.06);
+  }
+}
+@keyframes kh-dash {
+  to {
+    stroke-dashoffset: -400;
+  }
+}
+@keyframes kh-pulse-ring {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@keyframes kh-travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@keyframes kh-shimmer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes kh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+}

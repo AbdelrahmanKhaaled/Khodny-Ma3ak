@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#12304A" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="خدني معاك — لوحة إدارة المنصة (نسخة عرض تجريبية ببيانات وهمية)" />
+    <title>خدني معاك · لوحة الإدارة</title>
+    <script>
+      try {
+        var ui = JSON.parse(localStorage.getItem('khodny-admin-ui') || '{}');
+        var mode = ui.state && ui.state.mode;
+        if (!mode) mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        if (mode === 'dark') document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

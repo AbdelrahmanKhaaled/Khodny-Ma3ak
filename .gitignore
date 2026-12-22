@@ -1,0 +1,23 @@
+node_modules
+dist
+.env*.local
+test-results
+playwright-report
+*.tsbuildinfo
+# Confidential client references — never commit or deploy
+references/
+
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+references/
+test-results/
+playwright-report/
+coverage/
+docs/screenshots/
+*.tsbuildinfo
+.claude/
+*.log
