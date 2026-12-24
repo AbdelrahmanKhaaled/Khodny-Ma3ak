@@ -1,0 +1,259 @@
+// Khodny Maak - logical ERD V3 DELTA (PROPOSAL, not approved, not a migration).
+// Apply on top of Master ERD V2 (kept in references/, confidential). Only new or changed tables appear here.
+// Types are logical. Open decisions are marked DEC-Bx (see docs/architecture/OPEN_DECISIONS.md).
+
+// ---------- Commission eligibility (publication time) ----------
+Table trip_commission_assessments {
+  id uuid [pk]
+  trip_id uuid [not null]
+  trip_version integer [not null, note: 'trips.version evaluated']
+  captain_id uuid [not null]
+  subscription_id uuid [note: 'captain_subscriptions used for exemption; null when none']
+  is_exempt boolean [not null]
+  reason varchar(40) [not null, note: 'SUBSCRIPTION_COVERS | SUBSCRIPTION_NOT_COVERING_SCHEDULE | NO_SUBSCRIPTION']
+  boundary_basis varchar(16) [not null, note: 'DEPARTURE | ARRIVAL - DEC-B1 pending, taken from policy']
+  commission_policy_version integer [not null]
+  debt_policy_version integer [not null]
+  superseded_by_id uuid [note: 'set when a reschedule triggers reassessment']
+  evaluated_at timestamp [not null]
+  indexes { (trip_id, evaluated_at) }
+  Note: 'Immutable. A reschedule beyond the eligible window creates a new row and a new acknowledgement.'
+}
+
+Table trip_commission_acknowledgements {
+  id uuid [pk]
+  assessment_id uuid [not null, unique]
+  captain_user_id uuid [not null]
+  terms_version_id uuid
+  acknowledged_at timestamp [not null]
+  Note: 'Required when is_exempt = false before the trip may be published.'
+}
+
+// ---------- Commission and debt policy ----------
+Table debt_limit_policies {
+  id uuid [pk]
+  version integer [not null, unique]
+  currency varchar(3) [not null]
+  amount decimal(14,2) [not null, note: 'default 100.00 EGP']
+  effective_from timestamp [not null]
+  created_by uuid [not null]
+  created_at timestamp [not null]
+  Note: 'Replaces captain_wallets.debt_limit. Changes audited.'
+}
+
+// ---------- Changed: booking_commissions ----------
+Table booking_commissions {
+  id uuid [pk]
+  booking_id uuid [not null, unique]
+  service_id uuid [not null]
+  wallet_id uuid [not null]
+  rule_id uuid [not null]
+  trip_assessment_id uuid [not null]
+  exemption_subscription_id uuid
+  basis_amount decimal(14,2) [not null]
+  rate_bps_snapshot integer [not null]
+  charged_amount decimal(14,2) [not null]
+  status varchar(16) [not null, note: 'PENDING | POSTED | REVERSED']
+  operation_key varchar(160) [not null, unique]
+  completed_at timestamp [not null]
+  created_at timestamp [not null]
+  Note: 'One per completed booking. Posted in the same transaction as completion. Rate snapshot moment: DEC-B2.'
+}
+
+// ---------- Changed: wallets and ledger ----------
+Table captain_wallets {
+  id uuid [pk]
+  captain_id uuid [not null]
+  currency varchar(3) [not null]
+  balance decimal(14,2) [not null, default: 0, note: 'negative = owed to platform']
+  version integer [not null, default: 1]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+  indexes { (captain_id, currency) [unique] }
+  Note: 'debt_limit removed; resolved from debt_limit_policies.'
+}
+
+Table wallet_ledger_entries {
+  id uuid [pk]
+  wallet_id uuid [not null]
+  entry_type varchar(32) [not null, note: 'COMMISSION_DEBIT | DEBT_SETTLEMENT_CREDIT | REVERSAL | ADJUSTMENT']
+  source_type varchar(40) [not null]
+  source_id uuid [not null]
+  reversal_of_id uuid
+  actor_id uuid
+  amount_delta decimal(14,2) [not null]
+  balance_after decimal(14,2) [not null]
+  operation_key varchar(160) [not null, unique]
+  reason text
+  created_at timestamp [not null]
+  indexes { (wallet_id, created_at) (source_type, source_id) }
+  Note: 'Append-only; app DB role has no UPDATE/DELETE. Corrections = compensating rows.'
+}
+
+// ---------- Versioned pricing ----------
+Table trip_service_price_versions {
+  id uuid [pk]
+  trip_service_id uuid [not null]
+  version integer [not null]
+  baseline_capacity_qty decimal(10,3) [not null, note: 'remaining capacity when this version was created']
+  baseline_full_price decimal(14,2) [not null]
+  unit_price decimal(14,4) [not null]
+  pricing_unit varchar(24) [not null, note: 'SEAT | KG']
+  currency varchar(3) [not null]
+  created_by uuid [not null]
+  created_at timestamp [not null]
+  indexes { (trip_service_id, version) [unique] }
+  Note: 'Immutable. remaining_full_price = round(baseline_full_price * remaining / baseline_capacity_qty). Bookings reference the version they were quoted on.'
+}
+
+// ---------- Capacity ----------
+Table trip_cargo_capacity {
+  id uuid [pk]
+  trip_service_id uuid [not null, unique]
+  max_weight_kg decimal(10,3) [not null]
+  max_parcels integer [not null, note: 'now mandatory']
+  allocated_weight_kg decimal(10,3) [not null, default: 0]
+  allocated_parcels integer [not null, default: 0]
+  Note: 'CHECK 0 <= allocated_* <= max_*. Updated only by conditional UPDATE inside the confirmation transaction.'
+}
+
+Table capacity_allocations {
+  id uuid [pk]
+  booking_id uuid [not null, unique]
+  trip_service_id uuid [not null]
+  seat_count integer
+  weight_kg decimal(10,3)
+  parcel_count integer
+  status varchar(16) [not null, note: 'ALLOCATED | RELEASED - release rules depend on DEC-B5']
+  created_at timestamp [not null]
+  Note: 'Replaces capacity_reservations: nothing is held before final booking confirmation.'
+}
+
+// ---------- Terms ----------
+Table terms_documents {
+  id uuid [pk]
+  kind varchar(24) [not null, note: 'CUSTOMER | CAPTAIN | COMMISSION']
+  version integer [not null]
+  status varchar(16) [not null]
+  effective_from timestamp
+  content_ref varchar(255) [note: 'content pending - DEC-B10']
+  indexes { (kind, version) [unique] }
+}
+
+Table user_terms_acceptances {
+  id uuid [pk]
+  user_id uuid [not null]
+  terms_document_id uuid [not null]
+  app_type varchar(16) [not null]
+  accepted_at timestamp [not null]
+  indexes { (user_id, terms_document_id) [unique] }
+}
+
+// ---------- Delivery verification: dynamic secure QR ----------
+Table delivery_challenges {
+  id uuid [pk]
+  shipment_id uuid [not null]
+  token_hash char(64) [not null, unique, note: 'SHA-256 of a 256-bit random token; the token itself is never stored']
+  status varchar(16) [not null, note: 'ACTIVE | CONSUMED | EXPIRED | REVOKED']
+  ttl_seconds_snapshot integer [not null, note: 'proposed default 60, configurable - DEC-B4']
+  generated_for_actor_id uuid [not null, note: 'customer or authorized receiver who presents the QR']
+  expires_at timestamp [not null]
+  consumed_at timestamp
+  consumed_by_captain_id uuid
+  invalidated_reason varchar(40)
+  active_shipment_id uuid [note: 'generated: shipment_id when status = ACTIVE else NULL; UNIQUE => one active challenge per shipment']
+  created_at timestamp [not null]
+  indexes { (shipment_id, status) (active_shipment_id) [unique] }
+  Note: 'Consume with UPDATE ... WHERE status = ACTIVE AND expires_at > now() inside the shipment-completion transaction; 0 rows affected = replay.'
+}
+
+Table delivery_attempts {
+  id uuid [pk]
+  shipment_id uuid [not null]
+  challenge_id uuid [note: 'null when the token matched nothing']
+  captain_id uuid [not null]
+  result varchar(24) [not null, note: 'SUCCESS | INVALID | EXPIRED | REPLAY | NOT_ASSIGNED | WRONG_STATUS | RATE_LIMITED']
+  ip_hash varchar(64)
+  device_id uuid
+  created_at timestamp [not null]
+  indexes { (shipment_id, created_at) (captain_id, created_at) }
+  Note: 'No token or token hash stored here. Drives rate limiting and abuse review.'
+}
+
+Table delivery_links {
+  id uuid [pk]
+  shipment_id uuid [not null]
+  receiver_id uuid [not null]
+  token_hash char(64) [not null, unique]
+  expires_at timestamp [not null]
+  revoked_at timestamp
+  created_by uuid [not null]
+  created_at timestamp [not null]
+  Note: 'OPEN - receiver delegation policy (DEC-B7). Revocable secure link for receivers without accounts.'
+}
+
+// ---------- Infrastructure (APPLIED: migration 20261223125404_infrastructure) ----------
+// Mirrors backend/prisma/schema.prisma exactly. id IS the canonical event id (also the BullMQ jobId);
+// there is no separate event_id, no topic column (routing comes from the event registry/queue catalogue),
+// and locking uses claim_token + lease_expires_at instead of locked_at/locked_by.
+Table outbox_events {
+  id char(36) [pk, note: 'canonical event id, UUIDv7']
+  event_type varchar(100) [not null]
+  event_version smallint [not null]
+  aggregate_type varchar(80) [not null]
+  aggregate_id varchar(64) [not null, note: 'polymorphic reference, no FK']
+  correlation_id varchar(64)
+  causation_id varchar(64)
+  payload json [not null, note: 'minimal; never contains tokens, codes or secrets']
+  occurred_at datetime(3) [not null]
+  status enum [not null, default: 'PENDING', note: 'PENDING | PUBLISHING | PUBLISHED | FAILED']
+  attempt_count smallint [not null, default: 0]
+  available_at datetime(3) [not null]
+  claimed_by varchar(80)
+  claim_token char(36)
+  claimed_at datetime(3)
+  lease_expires_at datetime(3) [note: 'DB clock (UTC_TIMESTAMP)']
+  published_at datetime(3)
+  last_error varchar(500) [note: 'sanitised']
+  created_at datetime(3) [not null]
+  updated_at datetime(3) [not null]
+  indexes {
+    (status, available_at, created_at) [name: 'idx_outbox_claim']
+    (status, lease_expires_at) [name: 'idx_outbox_lease']
+    (aggregate_type, aggregate_id, created_at) [name: 'idx_outbox_aggregate']
+    (published_at) [name: 'idx_outbox_published_at']
+  }
+}
+
+Table processed_events {
+  id char(36) [pk]
+  event_id char(36) [not null, note: 'no FK: outlives outbox retention']
+  consumer varchar(100) [not null]
+  processed_at datetime(3) [not null]
+  indexes {
+    (event_id, consumer) [unique, name: 'uq_processed_event_consumer']
+    (processed_at)
+  }
+}
+
+Table idempotency_keys {
+  id char(36) [pk]
+  actor_id varchar(64) [not null, note: 'server-derived; FK to users deferred (actors may be system/admin)']
+  operation varchar(100) [not null]
+  request_key varchar(160) [not null, note: 'lower-cased ASCII [a-z0-9._:-]']
+  request_fingerprint char(64) [not null]
+  status enum [not null, note: 'IN_PROGRESS | COMPLETED']
+  lock_token char(36)
+  locked_until datetime(3) [note: 'APPLICATION clock (see IDEMPOTENCY.md)']
+  attempt_count smallint [not null, default: 1]
+  response_status smallint
+  response_body json
+  created_at datetime(3) [not null]
+  completed_at datetime(3)
+  expires_at datetime(3) [not null]
+  indexes {
+    (actor_id, operation, request_key) [unique, name: 'uq_idempotency_scope']
+    (status, locked_until)
+    (expires_at)
+  }
+}

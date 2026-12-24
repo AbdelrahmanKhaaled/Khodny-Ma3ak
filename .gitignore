@@ -1,23 +1,42 @@
-node_modules
-dist
-.env*.local
-test-results
-playwright-report
-*.tsbuildinfo
-# Confidential client references — never commit or deploy
+# ---- Confidential client material: never commit, never deploy ----
 references/
 
-
+# ---- Dependencies and build output ----
 node_modules/
 dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# ---- Environment and secrets (examples are allowed) ----
 .env
 .env.*
 !.env.example
-references/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+service-account*.json
+firebase-adminsdk*.json
+
+# ---- Logs ----
+*.log
+logs/
+npm-debug.log*
+
+# ---- Test artifacts and generated documentation assets ----
 test-results/
 playwright-report/
-coverage/
 docs/screenshots/
-*.tsbuildinfo
+
+# ---- Private storage contents (keep the directory marker only) ----
+backend/storage/private/*
+!backend/storage/private/.gitkeep
+backend/storage/*.tmp
+
+# ---- Local tooling ----
 .claude/
-*.log
+graphify-out/
+.DS_Store
+Thumbs.db
